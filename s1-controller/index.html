@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S-1 Controller</title>
+<style>
+:root{
+  --bg:#121315; --panel:#1b1d21; --panel2:#23262b; --line:#33373e;
+  --text:#e9ebee; --dim:#9aa1ab; --accent:#ff5a1f; --accent2:#ffb38f;
+  --ok:#3ad37a; --warn:#ffc24a; --err:#ff5470; --unknown:#5b616b;
+  --radius:10px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font:14px/1.35 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+button,input,select{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:5;background:#0d0e10;border-bottom:1px solid var(--line);
+  display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:10px 16px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.04em}
+.brand b{color:var(--accent)}
+.led{width:10px;height:10px;border-radius:50%;background:var(--unknown);box-shadow:0 0 0 2px #0006}
+.led.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.led.err{background:var(--err)}
+.led.flash{background:var(--accent);box-shadow:0 0 10px var(--accent)}
+.hgroup{display:flex;align-items:center;gap:6px;color:var(--dim);font-size:12px}
+.hgroup select,.hgroup input{background:var(--panel2);border:1px solid var(--line);border-radius:6px;
+  padding:4px 6px;color:var(--text);max-width:220px}
+.hgroup input[type=number]{width:54px}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#111;font-weight:600}
+.btn.danger:hover{border-color:var(--err);color:var(--err)}
+.spacer{flex:1}
+#status{font-size:12px;color:var(--dim)}
+nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+.tab{background:none;border:1px solid transparent;border-radius:999px;padding:5px 14px;cursor:pointer;color:var(--dim)}
+.tab[aria-selected=true]{background:var(--panel2);border-color:var(--line);color:var(--text)}
+#search{flex:1;min-width:180px;max-width:360px;background:var(--panel2);border:1px solid var(--line);
+  border-radius:999px;padding:6px 14px}
+main{padding:16px;padding-bottom:220px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+section.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px}
+section.card h2{margin:0 0 10px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent2)}
+section.card p.note{margin:-4px 0 10px;color:var(--dim);font-size:12px}
+.param{padding:8px 0;border-top:1px solid #ffffff0d}
+.param:first-of-type{border-top:0}
+.param .top{display:flex;align-items:baseline;gap:8px}
+.param label{font-weight:600}
+.param .val{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--accent2);min-width:5ch;text-align:right}
+.param.unknown .val{color:var(--unknown)}
+.param .meta{font-size:11px;color:var(--dim);margin-top:3px}
+.badge{font-size:10px;padding:1px 6px;border-radius:999px;border:1px solid var(--warn);color:var(--warn);letter-spacing:.04em}
+input[type=range]{width:100%;accent-color:var(--accent);margin:6px 0 0;height:22px}
+.param.unknown input[type=range]{accent-color:var(--unknown)}
+.seg{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.seg button{flex:1 1 auto;min-width:54px;background:var(--panel2);border:1px solid var(--line);border-radius:6px;
+  padding:5px 8px;cursor:pointer;font-size:13px}
+.seg button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#111;font-weight:600}
+.seg button:hover{border-color:var(--accent)}
+.hidden{display:none!important}
+.prog{display:flex;gap:6px;align-items:center;margin-top:6px}
+.prog input{width:70px;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px;text-align:center}
+.patchlist{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.patch{display:flex;gap:6px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.patch .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.patch .when{color:var(--dim);font-size:11px}
+#log{font:12px/1.5 Consolas,ui-monospace,monospace;background:#0b0c0e;border:1px solid var(--line);border-radius:8px;
+  height:420px;overflow:auto;padding:8px;white-space:pre}
+.log-in{color:#8fd1ff}.log-out{color:var(--accent2)}
+footer#perf{position:fixed;left:0;right:0;bottom:0;z-index:4;background:#0d0e10;border-top:1px solid var(--line);
+  padding:10px 16px;display:flex;gap:16px;align-items:stretch}
+.wheels{display:flex;gap:10px}
+.wheel{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--dim)}
+.wheel input[type=range]{writing-mode:vertical-lr;direction:rtl;width:28px;height:130px;margin:0}
+.kbwrap{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0}
+.kbbar{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--dim);flex-wrap:wrap}
+#keyboard{position:relative;height:120px;user-select:none;touch-action:none;overflow:hidden;border-radius:6px}
+.key{position:absolute;top:0;border:1px solid #000;border-radius:0 0 5px 5px;cursor:pointer}
+.key.white{background:#f2f2f2;height:100%;z-index:1}
+.key.black{background:#1c1c1c;height:62%;z-index:2}
+.key.down.white{background:var(--accent2)}
+.key.down.black{background:var(--accent)}
+.key span{position:absolute;bottom:4px;left:0;right:0;text-align:center;font-size:10px;color:#666;pointer-events:none}
+.key.black span{color:#999}
+.toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--accent);
+  padding:8px 14px;border-radius:8px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+.help{color:var(--dim);font-size:13px;max-width:780px}
+.help code{background:var(--panel2);padding:1px 5px;border-radius:4px}
+@media (max-width:700px){
+  footer#perf{flex-direction:column}
+  .wheels{order:2}
+  main{padding-bottom:300px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="led" id="led"></span><span>S-1 <b>Controller</b></span></div>
+  <div class="hgroup">Out <select id="outSel"><option value="">(no MIDI output)</option></select></div>
+  <div class="hgroup">In <select id="inSel"><option value="">(none)</option></select></div>
+  <div class="hgroup">Synth ch <input id="chan" type="number" min="1" max="16" value="3"></div>
+  <div class="hgroup">Prog ch <input id="pcChan" type="number" min="1" max="16" value="16"></div>
+  <button class="btn" id="connectBtn">Connect MIDI</button>
+  <div class="spacer"></div>
+  <span id="status">Not connected</span>
+  <button class="btn danger" id="panicBtn" title="All notes off / all sound off">Panic</button>
+</header>
+
+<nav>
+  <button class="tab" data-tab="menu" aria-selected="true">Menu settings</button>
+  <button class="tab" data-tab="panel" aria-selected="false">Full panel</button>
+  <button class="tab" data-tab="patches" aria-selected="false">Patches</button>
+  <button class="tab" data-tab="log" aria-selected="false">MIDI log</button>
+  <button class="tab" data-tab="help" aria-selected="false">Help</button>
+  <input id="search" type="search" placeholder="Find a setting… (e.g. portamento, bend, chord)">
+</nav>
+
+<main>
+  <div id="view-params" class="grid"></div>
+
+  <div id="view-patches" class="hidden">
+    <div class="grid">
+      <section class="card">
+        <h2>Program change</h2>
+        <p class="note">Selects a memory on the S-1. Sent on the "Prog ch" channel (16 by default).</p>
+        <div class="prog">
+          <button class="btn" id="pcPrev">◀</button>
+          <input id="pcNum" type="number" min="1" max="64" value="1">
+          <button class="btn" id="pcNext">▶</button>
+          <button class="btn primary" id="pcSend">Send</button>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Snapshots</h2>
+        <p class="note">A snapshot stores every value this app knows: what you set here and what the S-1 sent back. Sending one pushes all of its values to the S-1. Save on the S-1 itself to keep the sound in its memory.</p>
+        <div class="prog">
+          <input id="snapName" type="text" placeholder="Snapshot name" style="flex:1;width:auto;text-align:left">
+          <button class="btn primary" id="snapSave">Save current</button>
+        </div>
+        <div class="prog">
+          <button class="btn" id="snapExport">Export all…</button>
+          <button class="btn" id="snapImport">Import…</button>
+          <button class="btn" id="sendAll">Re-send current to S-1</button>
+          <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+        </div>
+        <div class="patchlist" id="patchList"></div>
+      </section>
+    </div>
+  </div>
+
+  <div id="view-log" class="hidden">
+    <div class="prog" style="margin-bottom:8px">
+      <label><input type="checkbox" id="logOn" checked> Log messages</label>
+      <button class="btn" id="logClear">Clear</button>
+    </div>
+    <div id="log"></div>
+  </div>
+
+  <div id="view-help" class="hidden help">
+    <h2>Setup</h2>
+    <ol>
+      <li>Connect the S-1 to the PC with a USB-C cable. Windows installs the driver by itself. Roland's "S-1 Driver" is optional.</li>
+      <li>Close any DAW or other app that uses the S-1's MIDI port. Windows lets only one program use a MIDI port at a time.</li>
+      <li>Click <b>Connect MIDI</b> and allow MIDI access when the browser asks. The app picks the S-1 ports by itself.</li>
+      <li>On the S-1, set the MIDI channel to 3 (the default), or change <b>Synth ch</b> to match it.</li>
+      <li>To make the app follow the knobs you turn on the S-1, turn on MIDI CC transmit (Tx) in the S-1's MIDI settings.</li>
+    </ol>
+    <h2>Tips</h2>
+    <ul>
+      <li><b>Menu settings</b> collects the parameters that the S-1 hides behind SHIFT + pad menus.</li>
+      <li>The search box filters by name and by CC number. For example, type <code>porta</code> or <code>cc 5</code>.</li>
+      <li>A grey value means the app doesn't know the S-1's current setting yet. It turns orange once you set it here or the S-1 reports it.</li>
+      <li>Mouse wheel over a slider moves it by 1. Double-click a slider to reset it to its default.</li>
+      <li>Play from the computer keyboard: <code>A W S E D F T G Y H U J K</code> is one octave. <code>Z</code> and <code>X</code> shift the octave.</li>
+      <li>For switch settings, the number next to the name is the raw CC value. Turn the switch on the S-1 to see which value it sends.</li>
+    </ul>
+  </div>
+</main>
+
+<footer id="perf">
+  <div class="wheels">
+    <div class="wheel"><input type="range" id="bend" min="-8192" max="8191" value="0" title="Pitch bend (springs back)"><span>Bend</span></div>
+    <div class="wheel"><input type="range" id="mod" min="0" max="127" value="0" title="Mod wheel (CC 1)"><span>Mod</span></div>
+    <div class="wheel"><input type="range" id="expr" min="0" max="127" value="127" title="Expression (CC 11)"><span>Expr</span></div>
+  </div>
+  <div class="kbwrap">
+    <div class="kbbar">
+      <button class="btn" id="octDown">Oct −</button>
+      <span id="octLabel">C3</span>
+      <button class="btn" id="octUp">Oct +</button>
+      <span>Velocity <input type="range" id="vel" min="1" max="127" value="100" style="width:110px;vertical-align:middle"></span>
+      <label><input type="checkbox" id="hold"> Hold (damper, CC 64)</label>
+      <span class="spacer"></span>
+      <span>Computer keys: A W S E D F T G Y H U J K · Z/X octave</span>
+    </div>
+    <div id="keyboard"></div>
+  </div>
+</footer>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ---------------------------------------------------------------------------
+   Parameter map for the Roland S-1 (AIRA Compact), firmware 1.02+.
+   CC numbers come from Roland's S-1 control change list (see README).
+   type: "cont" = 0–127, "bi" = centred on 64, "enum" = labelled steps,
+         "onoff" = 0 / 127.
+   menu: true = parameter you normally reach with SHIFT + pad menus on the S-1.
+   For enum switches, values are sent at the middle of each range, so they
+   still land on the right step if Roland's internal split differs slightly.
+--------------------------------------------------------------------------- */
+const SECTIONS = [
+  {id:"osc", title:"Oscillator", params:[
+    {cc:14, name:"Range", type:"cont", def:64, hint:"Octave footage (stepped on the S-1)"},
+    {cc:76, name:"Fine tune", type:"bi", def:64, menu:true},
+    {cc:13, name:"LFO → pitch", type:"cont", def:0},
+    {cc:15, name:"Pulse width", type:"cont", def:0},
+    {cc:16, name:"PWM source", type:"cont", def:0, hint:"Switch on the S-1 (LFO / manual / envelope). Turn it on the S-1 to see each value."},
+    {cc:19, name:"Square level", type:"cont", def:127},
+    {cc:20, name:"Saw level", type:"cont", def:0},
+    {cc:21, name:"Sub level", type:"cont", def:0},
+    {cc:22, name:"Sub osc type", type:"cont", def:0, hint:"Switch: −1 oct, −2 oct, −2 oct narrow pulse"},
+    {cc:23, name:"Noise level", type:"cont", def:0},
+    {cc:78, name:"Noise mode", type:"cont", def:0, menu:true, hint:"Stepped switch"},
+    {cc:18, name:"Pitch bend range", type:"cont", def:16, menu:true, hint:"Oscillator bend sensitivity"},
+  ]},
+  {id:"draw", title:"OSC Draw / Chop", params:[
+    {cc:107, name:"Draw switch (Step/Slope)", type:"cont", def:0, menu:true, hint:"Switch: off / step / slope"},
+    {cc:102, name:"Draw multiply", type:"cont", def:0, menu:true, hint:"Works when Draw is STEP or SLOPE"},
+    {cc:103, name:"Chop overtone", type:"cont", def:0, menu:true},
+    {cc:104, name:"Chop comb", type:"cont", def:0, menu:true},
+  ]},
+  {id:"filter", title:"Filter", params:[
+    {cc:74, name:"Cutoff", type:"cont", def:127},
+    {cc:71, name:"Resonance", type:"cont", def:0},
+    {cc:24, name:"Envelope depth", type:"cont", def:0},
+    {cc:25, name:"LFO depth", type:"cont", def:0},
+    {cc:26, name:"Key follow", type:"cont", def:0},
+    {cc:27, name:"Filter bend range", type:"cont", def:0, menu:true, hint:"Filter bend sensitivity"},
+  ]},
+  {id:"env", title:"Envelope / Amp", params:[
+    {cc:73, name:"Attack", type:"cont", def:0},
+    {cc:75, name:"Decay", type:"cont", def:64},
+    {cc:30, name:"Sustain", type:"cont", def:127},
+    {cc:72, name:"Release", type:"cont", def:20},
+    {cc:29, name:"Envelope trigger mode", type:"cont", def:0, menu:true, hint:"Switch: gate / gate+trig / LFO"},
+    {cc:28, name:"Amp mode (Gate/Env)", type:"cont", def:127, menu:true, hint:"Switch: amp follows gate or envelope"},
+  ]},
+  {id:"lfo", title:"LFO", params:[
+    {cc:3,   name:"Rate", type:"cont", def:64},
+    {cc:12,  name:"Waveform", type:"cont", def:0, hint:"Stepped waveform selector"},
+    {cc:79,  name:"LFO mode", type:"cont", def:0, menu:true, hint:"Stepped switch"},
+    {cc:106, name:"LFO sync mode", type:"cont", def:0, menu:true, hint:"Tempo sync (firmware 1.02+)"},
+    {cc:105, name:"LFO key trigger", type:"onoff", def:0, menu:true, hint:"Restart the LFO on each note"},
+    {cc:17,  name:"Mod wheel → LFO depth", type:"cont", def:64, menu:true, hint:"LFO modulation depth"},
+  ]},
+  {id:"voice", title:"Voice", params:[
+    {cc:80, name:"Polyphony mode", type:"cont", def:0, menu:true, hint:"Switch: mono / unison / poly / chord"},
+    {cc:31, name:"Portamento mode", type:"cont", def:0, menu:true, hint:"Switch: off / on / auto (legato)"},
+    {cc:5,  name:"Portamento time", type:"cont", def:0, menu:true},
+    {cc:65, name:"Portamento on/off", type:"onoff", def:0, menu:true},
+    {cc:77, name:"Keyboard transpose", type:"bi", def:64, menu:true},
+    {cc:10, name:"Pan", type:"bi", def:64, menu:true},
+  ]},
+  {id:"chord", title:"Chord voices", note:"Used when polyphony mode is CHORD.", params:[
+    {cc:81, name:"Voice 2 on", type:"onoff", def:0, menu:true},
+    {cc:85, name:"Voice 2 key shift", type:"bi", def:64, menu:true},
+    {cc:82, name:"Voice 3 on", type:"onoff", def:0, menu:true},
+    {cc:86, name:"Voice 3 key shift", type:"bi", def:64, menu:true},
+    {cc:83, name:"Voice 4 on", type:"onoff", def:0, menu:true},
+    {cc:87, name:"Voice 4 key shift", type:"bi", def:64, menu:true},
+  ]},
+  {id:"fx", title:"Effects", params:[
+    {cc:93, name:"Chorus type", type:"cont", def:0, menu:true, hint:"Switch: off and chorus types"},
+    {cc:92, name:"Delay level", type:"cont", def:0},
+    {cc:90, name:"Delay time", type:"cont", def:64, menu:true},
+    {cc:91, name:"Reverb level", type:"cont", def:0},
+    {cc:89, name:"Reverb time", type:"cont", def:64, menu:true},
+  ]},
+];
+
+/* ---------------- state ---------------- */
+const STORE_KEY = "s1ctl.v1";
+const params = new Map();              // cc -> param def (+ DOM refs)
+SECTIONS.forEach(s => s.params.forEach(p => { p.section = s; params.set(p.cc, p); }));
+let values = {};                       // cc -> 0..127 (known values only)
+let snapshots = [];
+let settings = {chan:3, pcChan:16, out:"", in:"", tab:"menu", octave:3};
+let midi = null, out = null, inp = null;
+
+function load(){
+  try{
+    const d = JSON.parse(localStorage.getItem(STORE_KEY) || "{}");
+    if (d.settings) Object.assign(settings, d.settings);
+    if (Array.isArray(d.snapshots)) snapshots = d.snapshots;
+  }catch(e){}
+}
+function save(){
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify({settings, snapshots})); }catch(e){}
+}
+
+/* ---------------- helpers ---------------- */
+const $ = s => document.querySelector(s);
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const chan0 = () => clamp((+$("#chan").value|0)||3, 1, 16) - 1;
+const pcChan0 = () => clamp((+$("#pcChan").value|0)||16, 1, 16) - 1;
+function toast(msg){
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast.t); toast.t = setTimeout(()=>t.classList.remove("show"), 1800);
+}
+function fmt(p, v){
+  if (v === undefined) return "—";
+  if (p.type === "bi") { const d = v - 64; return d > 0 ? "+"+d : String(d); }
+  if (p.type === "onoff") return v >= 64 ? "ON" : "OFF";
+  return String(v);
+}
+
+/* ---------------- MIDI out ---------------- */
+let ledTimer;
+function blink(){
+  const l = $("#led"); l.classList.add("flash");
+  clearTimeout(ledTimer); ledTimer = setTimeout(()=>l.classList.remove("flash"), 60);
+}
+function send(bytes){
+  logMsg("out", bytes);
+  if (!out) return false;
+  try{ out.send(bytes); blink(); return true; }catch(e){ setStatus("Send failed: "+e.message, "err"); return false; }
+}
+const sendCC = (cc, v) => send([0xB0 | chan0(), cc & 0x7F, clamp(v|0,0,127)]);
+
+// Coalesce fast slider moves: at most one message per CC per animation frame.
+const pending = new Map(); let rafQueued = false;
+function queueCC(cc, v){
+  pending.set(cc, v);
+  if (!rafQueued){ rafQueued = true; requestAnimationFrame(()=>{
+    rafQueued = false; pending.forEach((val,c)=>sendCC(c,val)); pending.clear();
+  }); }
+}
+
+function setValue(cc, v, {transmit=true, fromDevice=false}={}){
+  const p = params.get(cc); if (!p) return;
+  v = clamp(v|0, 0, 127);
+  values[cc] = v;
+  if (transmit) queueCC(cc, v);
+  renderValue(p, fromDevice);
+}
+
+/* ---------------- UI: parameters ---------------- */
+function buildParams(){
+  const host = $("#view-params"); host.innerHTML = "";
+  for (const s of SECTIONS){
+    const card = document.createElement("section");
+    card.className = "card"; card.dataset.section = s.id;
+    card.innerHTML = `<h2>${s.title}</h2>` + (s.note ? `<p class="note">${s.note}</p>` : "");
+    for (const p of s.params){
+      const el = document.createElement("div");
+      el.className = "param unknown";
+      el.dataset.search = `${p.name} ${s.title} cc ${p.cc} cc${p.cc} ${p.hint||""}`.toLowerCase();
+      const badge = p.menu ? `<span class="badge" title="Normally behind SHIFT + pad menus on the S-1">MENU</span>` : "";
+      el.innerHTML = `<div class="top"><label for="cc${p.cc}">${p.name}</label>${badge}<span class="val">—</span></div>`;
+      if (p.type === "onoff"){
+        const seg = document.createElement("div"); seg.className = "seg";
+        seg.innerHTML = `<button data-v="0">Off</button><button data-v="127">On</button>`;
+        seg.addEventListener("click", e => {
+          const b = e.target.closest("button"); if (b) setValue(p.cc, +b.dataset.v);
+        });
+        el.appendChild(seg); p.seg = seg;
+      } else {
+        const r = document.createElement("input");
+        r.type = "range"; r.min = 0; r.max = 127; r.value = p.def; r.id = "cc"+p.cc;
+        r.addEventListener("input", () => setValue(p.cc, +r.value));
+        r.addEventListener("pointerdown", () => p.dragging = true);
+        r.addEventListener("dblclick", () => { r.value = p.def; setValue(p.cc, p.def); });
+        r.addEventListener("wheel", e => {
+          e.preventDefault();
+          const v = clamp((values[p.cc] ?? +r.value) + (e.deltaY < 0 ? 1 : -1), 0, 127);
+          r.value = v; setValue(p.cc, v);
+        }, {passive:false});
+        el.appendChild(r); p.range = r;
+      }
+      const meta = document.createElement("div"); meta.className = "meta";
+      meta.textContent = `CC ${p.cc}` + (p.hint ? ` · ${p.hint}` : "");
+      el.appendChild(meta);
+      card.appendChild(el); p.el = el; p.valEl = el.querySelector(".val");
+    }
+    host.appendChild(card);
+  }
+}
+function renderValue(p){
+  const v = values[p.cc];
+  p.el.classList.toggle("unknown", v === undefined);
+  p.valEl.textContent = fmt(p, v);
+  if (p.range && v !== undefined && !p.dragging) p.range.value = v;
+  if (p.seg) p.seg.querySelectorAll("button").forEach(b => {
+    b.setAttribute("aria-pressed", String(v !== undefined && ((+b.dataset.v >= 64) === (v >= 64))));
+  });
+}
+function renderAll(){ params.forEach(renderValue); }
+document.addEventListener("pointerup", () => params.forEach(p => p.dragging = false));
+
+function applyFilter(){
+  const q = $("#search").value.trim().toLowerCase();
+  const tab = settings.tab;
+  for (const s of SECTIONS){
+    let shown = 0;
+    for (const p of s.params){
+      const okTab = tab !== "menu" || p.menu || q;   // searching always covers everything
+      const okQ = !q || q.split(/\s+/).every(w => p.el.dataset.search.includes(w));
+      const vis = okTab && okQ;
+      p.el.classList.toggle("hidden", !vis); if (vis) shown++;
+    }
+    document.querySelector(`[data-section="${s.id}"]`).classList.toggle("hidden", shown === 0);
+  }
+}
+
+function selectTab(tab){
+  settings.tab = tab; save();
+  document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-selected", String(t.dataset.tab === tab)));
+  const paramView = tab === "menu" || tab === "panel";
+  $("#view-params").classList.toggle("hidden", !paramView);
+  $("#view-patches").classList.toggle("hidden", tab !== "patches");
+  $("#view-log").classList.toggle("hidden", tab !== "log");
+  $("#view-help").classList.toggle("hidden", tab !== "help");
+  $("#search").classList.toggle("hidden", !paramView);
+  if (paramView) applyFilter();
+}
+
+/* ---------------- MIDI setup ---------------- */
+function setStatus(text, kind){
+  $("#status").textContent = text;
+  const l = $("#led"); l.classList.toggle("on", kind === "ok"); l.classList.toggle("err", kind === "err");
+}
+async function connect(){
+  if (!navigator.requestMIDIAccess){
+    setStatus("This browser has no Web MIDI. Use Microsoft Edge or Google Chrome.", "err"); return;
+  }
+  try{
+    midi = await navigator.requestMIDIAccess({sysex:false});
+  }catch(e){
+    setStatus("MIDI access was blocked. Allow MIDI for this page in the browser's site settings.", "err"); return;
+  }
+  midi.onstatechange = () => refreshPorts();
+  refreshPorts(true);
+}
+function refreshPorts(auto){
+  if (!midi) return;
+  const fill = (sel, ports, saved) => {
+    const cur = sel.value || saved;
+    sel.innerHTML = `<option value="">(none)</option>`;
+    let pick = "";
+    ports.forEach(p => {
+      const o = document.createElement("option"); o.value = p.id; o.textContent = p.name; sel.appendChild(o);
+      if (p.id === cur) pick = p.id;
+    });
+    if (!pick && (auto || !cur)){
+      const s1 = ports.find(p => /\bS-?1\b/i.test(p.name)) || (ports.length === 1 ? ports[0] : null);
+      if (s1) pick = s1.id;
+    }
+    sel.value = pick;
+  };
+  fill($("#outSel"), [...midi.outputs.values()], settings.out);
+  fill($("#inSel"), [...midi.inputs.values()], settings.in);
+  bindPorts();
+}
+function bindPorts(){
+  if (!midi) return;
+  if (inp) inp.onmidimessage = null;
+  out = midi.outputs.get($("#outSel").value) || null;
+  inp = midi.inputs.get($("#inSel").value) || null;
+  if (inp) inp.onmidimessage = onMidi;
+  settings.out = out ? out.id : ""; settings.in = inp ? inp.id : ""; save();
+  if (out) setStatus(`Connected: ${out.name}` + (inp ? "" : " (no input selected, so the app can't follow the S-1)"), "ok");
+  else setStatus(midi.outputs.size ? "Choose an output port" : "No MIDI outputs found. Is the S-1 plugged in and free?", "err");
+  $("#connectBtn").textContent = "Rescan";
+}
+
+function onMidi(e){
+  const d = e.data; const st = d[0];
+  if (st >= 0xF8) return;               // ignore clock / active sensing
+  logMsg("in", d);
+  const ch = st & 0x0F, kind = st & 0xF0;
+  if (kind === 0xB0 && ch === chan0()){
+    if (d[1] === 1) $("#mod").value = d[2];
+    if (d[1] === 11) $("#expr").value = d[2];
+    if (d[1] === 64) $("#hold").checked = d[2] >= 64;
+    setValue(d[1], d[2], {transmit:false, fromDevice:true});
+  } else if (kind === 0xC0 && ch === pcChan0()){
+    $("#pcNum").value = d[1] + 1;
+  }
+}
+
+/* ---------------- log ---------------- */
+const logLines = [];
+function logMsg(dir, bytes){
+  if (!$("#logOn").checked) return;
+  const hex = [...bytes].map(b => b.toString(16).padStart(2,"0").toUpperCase()).join(" ");
+  let desc = "";
+  const st = bytes[0], kind = st & 0xF0, ch = (st & 0x0F) + 1;
+  if (kind === 0xB0){ const p = params.get(bytes[1]); desc = `ch${ch} CC${bytes[1]}=${bytes[2]}` + (p ? ` (${p.name})` : ""); }
+  else if (kind === 0x90) desc = `ch${ch} Note on ${bytes[1]} vel ${bytes[2]}`;
+  else if (kind === 0x80) desc = `ch${ch} Note off ${bytes[1]}`;
+  else if (kind === 0xC0) desc = `ch${ch} Program ${bytes[1]+1}`;
+  else if (kind === 0xE0) desc = `ch${ch} Pitch bend ${((bytes[2]<<7)|bytes[1]) - 8192}`;
+  const t = new Date().toLocaleTimeString();
+  logLines.push(`<span class="log-${dir}">${t} ${dir === "in" ? "◀ IN " : "▶ OUT"} ${hex.padEnd(10)} ${desc}</span>`);
+  if (logLines.length > 400) logLines.splice(0, logLines.length - 400);
+  if (settings.tab === "log"){ const l = $("#log"); l.innerHTML = logLines.join("\n"); l.scrollTop = l.scrollHeight; }
+}
+
+/* ---------------- snapshots ---------------- */
+function renderSnapshots(){
+  const list = $("#patchList"); list.innerHTML = "";
+  if (!snapshots.length){ list.innerHTML = `<div class="note" style="color:var(--dim)">No snapshots yet.</div>`; return; }
+  snapshots.forEach((s, i) => {
+    const row = document.createElement("div"); row.className = "patch";
+    row.innerHTML = `<span class="name"></span><span class="when"></span>
+      <button class="btn primary" data-a="send">Send</button><button class="btn danger" data-a="del">✕</button>`;
+    row.querySelector(".name").textContent = s.name;
+    row.querySelector(".when").textContent = `${Object.keys(s.values).length} values`;
+    row.addEventListener("click", e => {
+      const a = e.target.dataset.a;
+      if (a === "send") sendSnapshot(s.values, s.name);
+      if (a === "del" && confirm(`Delete "${s.name}"?`)){ snapshots.splice(i,1); save(); renderSnapshots(); }
+    });
+    list.appendChild(row);
+  });
+}
+async function sendSnapshot(vals, name){
+  if (!out){ toast("Connect to the S-1 first"); return; }
+  for (const [cc, v] of Object.entries(vals)){
+    if (!params.has(+cc)) continue;
+    values[+cc] = v; sendCC(+cc, v); renderValue(params.get(+cc));
+    await new Promise(r => setTimeout(r, 4));   // gentle pacing for USB MIDI
+  }
+  toast(`Sent "${name}"`);
+}
+
+/* ---------------- keyboard ---------------- */
+const held = new Set();
+function noteOn(n){ if (held.has(n)) return; held.add(n); send([0x90|chan0(), n, +$("#vel").value]); keyEl(n)?.classList.add("down"); }
+function noteOff(n){ if (!held.has(n)) return; held.delete(n); send([0x80|chan0(), n, 0]); keyEl(n)?.classList.remove("down"); }
+const keyEl = n => document.querySelector(`.key[data-n="${n}"]`);
+function baseNote(){ return 12 * (settings.octave + 1); }   // C3 = 48 (Roland naming)
+function buildKeyboard(){
+  const kb = $("#keyboard"); kb.innerHTML = "";
+  [...held].forEach(noteOff);
+  const base = baseNote(), octaves = 2, whites = octaves*7 + 1;
+  const W = 100 / whites; let wi = 0;
+  for (let i = 0; i <= octaves*12; i++){
+    const n = base + i, pc = i % 12, black = [1,3,6,8,10].includes(pc);
+    const k = document.createElement("div");
+    k.className = "key " + (black ? "black" : "white"); k.dataset.n = n;
+    if (black){ k.style.left = `calc(${wi*W}% - ${W*0.32}%)`; k.style.width = `${W*0.64}%`; }
+    else { k.style.left = `${wi*W}%`; k.style.width = `${W}%`; wi++; }
+    if (pc === 0) k.innerHTML = `<span>C${Math.floor(n/12)-1}</span>`;
+    kb.appendChild(k);
+  }
+  $("#octLabel").textContent = `C${settings.octave}`;
+}
+let mouseNote = null;
+function keyboardEvents(){
+  const kb = $("#keyboard");
+  kb.addEventListener("pointerdown", e => {
+    const k = e.target.closest(".key"); if (!k) return;
+    kb.setPointerCapture(e.pointerId); mouseNote = +k.dataset.n; noteOn(mouseNote);
+  });
+  kb.addEventListener("pointermove", e => {
+    if (mouseNote === null) return;
+    const k = document.elementFromPoint(e.clientX, e.clientY)?.closest(".key");
+    if (k && +k.dataset.n !== mouseNote){ noteOff(mouseNote); mouseNote = +k.dataset.n; noteOn(mouseNote); }
+  });
+  const up = () => { if (mouseNote !== null){ noteOff(mouseNote); mouseNote = null; } };
+  kb.addEventListener("pointerup", up); kb.addEventListener("pointercancel", up);
+
+  const map = "awsedftgyhujk";
+  const typing = e => /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.target.type !== "range" && e.target.type !== "checkbox";
+  const keyNotes = {};
+  document.addEventListener("keydown", e => {
+    if (typing(e) || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    const k = e.key.toLowerCase(), i = map.indexOf(k);
+    if (i >= 0){ keyNotes[k] = baseNote() + i; noteOn(keyNotes[k]); e.preventDefault(); }
+    else if (k === "z") shiftOct(-1);
+    else if (k === "x") shiftOct(1);
+  });
+  document.addEventListener("keyup", e => {
+    const k = e.key.toLowerCase(); if (keyNotes[k] !== undefined){ noteOff(keyNotes[k]); delete keyNotes[k]; }
+  });
+  window.addEventListener("blur", () => [...held].forEach(noteOff));
+}
+function shiftOct(d){ settings.octave = clamp(settings.octave + d, 0, 7); save(); buildKeyboard(); }
+
+/* ---------------- wire up ---------------- */
+function init(){
+  load();
+  $("#chan").value = settings.chan; $("#pcChan").value = settings.pcChan;
+  buildParams(); renderAll(); buildKeyboard(); keyboardEvents(); renderSnapshots();
+  selectTab(settings.tab);
+
+  document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => selectTab(t.dataset.tab)));
+  $("#search").addEventListener("input", applyFilter);
+  $("#search").addEventListener("keydown", e => { if (e.key === "Escape"){ e.target.value = ""; applyFilter(); } });
+  $("#connectBtn").addEventListener("click", () => midi ? refreshPorts(true) : connect());
+  $("#outSel").addEventListener("change", bindPorts);
+  $("#inSel").addEventListener("change", bindPorts);
+  $("#chan").addEventListener("change", () => { settings.chan = chan0()+1; $("#chan").value = settings.chan; save(); });
+  $("#pcChan").addEventListener("change", () => { settings.pcChan = pcChan0()+1; $("#pcChan").value = settings.pcChan; save(); });
+  $("#panicBtn").addEventListener("click", () => {
+    [...held].forEach(noteOff);
+    send([0xB0|chan0(), 64, 0]); send([0xB0|chan0(), 123, 0]); send([0xB0|chan0(), 120, 0]);
+    $("#hold").checked = false; toast("All notes off");
+  });
+
+  // performance controls
+  const bend = $("#bend");
+  bend.addEventListener("input", () => { const v = +bend.value + 8192; send([0xE0|chan0(), v & 0x7F, v >> 7]); });
+  const spring = () => { if (+bend.value !== 0){ bend.value = 0; send([0xE0|chan0(), 0, 64]); } };
+  bend.addEventListener("pointerup", spring); bend.addEventListener("change", spring);
+  $("#mod").addEventListener("input", e => queueCC(1, +e.target.value));
+  $("#expr").addEventListener("input", e => queueCC(11, +e.target.value));
+  $("#hold").addEventListener("change", e => sendCC(64, e.target.checked ? 127 : 0));
+  $("#octDown").addEventListener("click", () => shiftOct(-1));
+  $("#octUp").addEventListener("click", () => shiftOct(1));
+
+  // program change
+  const pcNum = $("#pcNum");
+  const sendPC = () => { const n = clamp(+pcNum.value|0, 1, 64); pcNum.value = n; send([0xC0|pcChan0(), n-1]); toast(`Program ${n}`); };
+  $("#pcSend").addEventListener("click", sendPC);
+  $("#pcPrev").addEventListener("click", () => { pcNum.value = clamp(+pcNum.value-1, 1, 64); sendPC(); });
+  $("#pcNext").addEventListener("click", () => { pcNum.value = clamp(+pcNum.value+1, 1, 64); sendPC(); });
+  pcNum.addEventListener("keydown", e => { if (e.key === "Enter") sendPC(); });
+
+  // snapshots
+  $("#snapSave").addEventListener("click", () => {
+    if (!Object.keys(values).length){ toast("Nothing to save yet. Set some values or turn knobs on the S-1."); return; }
+    const name = $("#snapName").value.trim() || `Snapshot ${snapshots.length + 1}`;
+    snapshots.unshift({name, values:{...values}, at:Date.now()}); save(); renderSnapshots();
+    $("#snapName").value = ""; toast(`Saved "${name}"`);
+  });
+  $("#sendAll").addEventListener("click", () => sendSnapshot(values, "current values"));
+  $("#snapExport").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify({format:"s1-controller", version:1, snapshots}, null, 2)], {type:"application/json"});
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "s1-snapshots.json"; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  $("#snapImport").addEventListener("click", () => $("#importFile").click());
+  $("#importFile").addEventListener("change", async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try{
+      const d = JSON.parse(await f.text());
+      const list = (d.snapshots || []).filter(s => s && typeof s.name === "string" && s.values && typeof s.values === "object");
+      list.forEach(s => { for (const k of Object.keys(s.values)) if (!params.has(+k)) delete s.values[k]; });
+      snapshots = list.concat(snapshots); save(); renderSnapshots(); toast(`Imported ${list.length} snapshot(s)`);
+    }catch(err){ toast("That file isn't an S-1 Controller export"); }
+    e.target.value = "";
+  });
+  $("#logClear").addEventListener("click", () => { logLines.length = 0; $("#log").innerHTML = ""; });
+
+  // Connect right away if the browser already allowed MIDI on a previous visit.
+  if (navigator.permissions && navigator.requestMIDIAccess){
+    navigator.permissions.query({name:"midi"}).then(r => { if (r.state === "granted") connect(); }).catch(()=>{});
+  } else if (!navigator.requestMIDIAccess){
+    setStatus("This browser has no Web MIDI. Use Microsoft Edge or Google Chrome.", "err");
+  }
+}
+init();
+</script>
+</body>
+</html>
